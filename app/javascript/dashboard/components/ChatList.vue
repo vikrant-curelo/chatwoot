@@ -30,6 +30,7 @@ import TeleportWithDirection from 'dashboard/components-next/TeleportWithDirecti
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import IntersectionObserver from 'dashboard/components/IntersectionObserver.vue';
 import ConversationResolveAttributesModal from 'dashboard/components-next/ConversationWorkflow/ConversationResolveAttributesModal.vue';
+import ResolutionRemarkModal from 'dashboard/components-next/ConversationWorkflow/ResolutionRemarkModal.vue';
 
 import { useUISettings } from 'dashboard/composables/useUISettings';
 import { useAlert } from 'dashboard/composables';
@@ -84,6 +85,7 @@ const route = useRoute();
 const store = useStore();
 
 const resolveAttributesModalRef = ref(null);
+const resolutionRemarkModalRef = ref(null);
 const conversationListRef = ref(null);
 const virtualListRef = ref(null);
 
@@ -730,13 +732,7 @@ function toggleConversationStatus(
   });
 }
 
-function handleResolveConversation(conversationId, status, snoozedUntil) {
-  if (status !== wootConstants.STATUS_TYPE.RESOLVED) {
-    toggleConversationStatus(conversationId, status, snoozedUntil);
-    return;
-  }
-
-  // Check for required attributes before resolving
+function proceedWithResolveAfterRemark(conversationId, snoozedUntil) {
   const conversation = getConversationById.value(conversationId);
   const currentCustomAttributes = conversation?.custom_attributes || {};
   const { hasMissing, missing } = checkMissingAttributes(
@@ -744,7 +740,6 @@ function handleResolveConversation(conversationId, status, snoozedUntil) {
   );
 
   if (hasMissing) {
-    // Pass conversation context through the modal's API
     const conversationContext = {
       id: conversationId,
       snoozedUntil,
@@ -755,7 +750,43 @@ function handleResolveConversation(conversationId, status, snoozedUntil) {
       conversationContext
     );
   } else {
+    toggleConversationStatus(
+      conversationId,
+      wootConstants.STATUS_TYPE.RESOLVED,
+      snoozedUntil
+    );
+  }
+}
+
+function handleResolveConversation(conversationId, status, snoozedUntil) {
+  if (status !== wootConstants.STATUS_TYPE.RESOLVED) {
     toggleConversationStatus(conversationId, status, snoozedUntil);
+    return;
+  }
+
+  const conversation = getConversationById.value(conversationId);
+  const customAttributes = conversation?.custom_attributes || {};
+  const remark = customAttributes.resolution_remark;
+
+  if (!remark || !String(remark).trim()) {
+    const conversationContext = {
+      id: conversationId,
+      snoozedUntil,
+    };
+    resolutionRemarkModalRef.value?.open(conversationContext);
+    return;
+  }
+
+  proceedWithResolveAfterRemark(conversationId, snoozedUntil);
+}
+
+async function handleResolutionRemarkSubmit({ remark, context }) {
+  if (context) {
+    await store.dispatch('updateCustomAttributes', {
+      conversationId: context.id,
+      customAttributes: { resolution_remark: remark },
+    });
+    proceedWithResolveAfterRemark(context.id, context.snoozedUntil);
   }
 }
 
@@ -1012,6 +1043,10 @@ watch(conversationFilters, (newVal, oldVal) => {
     <ConversationResolveAttributesModal
       ref="resolveAttributesModalRef"
       @submit="handleResolveWithAttributes"
+    />
+    <ResolutionRemarkModal
+      ref="resolutionRemarkModalRef"
+      @submit="handleResolutionRemarkSubmit"
     />
   </div>
 </template>

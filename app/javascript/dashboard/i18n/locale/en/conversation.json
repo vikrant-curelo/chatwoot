@@ -145,6 +145,18 @@
       "DESCRIPTION": "Are you sure you want to delete this conversation?",
       "CONFIRM": "Delete"
     },
+    "RESOLUTION_REMARK": {
+      "MODAL": {
+        "TITLE": "Add resolution remark",
+        "DESCRIPTION": "Please provide a remark before resolving this conversation.",
+        "LABEL": "Resolution remark",
+        "PLACEHOLDER": "Enter a brief remark about the resolution...",
+        "ACTIONS": {
+          "RESOLVE": "Resolve",
+          "CANCEL": "Cancel"
+        }
+      }
+    },
     "CARD_CONTEXT_MENU": {
       "PENDING": "Mark as pending",
       "RESOLVED": "Mark as resolved",

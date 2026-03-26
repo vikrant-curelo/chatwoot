@@ -19,6 +19,7 @@ import {
 import ButtonGroup from 'dashboard/components-next/buttonGroup/ButtonGroup.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
 import ConversationResolveAttributesModal from 'dashboard/components-next/ConversationWorkflow/ConversationResolveAttributesModal.vue';
+import ResolutionRemarkModal from 'dashboard/components-next/ConversationWorkflow/ResolutionRemarkModal.vue';
 
 const store = useStore();
 const getters = useStoreGetters();
@@ -28,6 +29,7 @@ const { checkMissingAttributes } = useConversationRequiredAttributes();
 const arrowDownButtonRef = ref(null);
 const isLoading = ref(false);
 const resolveAttributesModalRef = ref(null);
+const resolutionRemarkModalRef = ref(null);
 
 const [showActionsDropdown, toggleDropdown] = useToggle();
 const closeDropdown = () => toggleDropdown(false);
@@ -101,23 +103,13 @@ const toggleStatus = (status, snoozedUntil, customAttributes = null) => {
   });
 };
 
-const handleResolveWithAttributes = ({ attributes, context }) => {
-  if (context) {
-    const currentCustomAttributes = currentChat.value.custom_attributes || {};
-    const mergedAttributes = { ...currentCustomAttributes, ...attributes };
-    toggleStatus(
-      wootConstants.STATUS_TYPE.RESOLVED,
-      context.snoozedUntil,
-      mergedAttributes
-    );
-  }
+const hasResolutionRemark = () => {
+  const customAttributes = currentChat.value.custom_attributes || {};
+  const remark = customAttributes.resolution_remark;
+  return remark && String(remark).trim().length > 0;
 };
 
-const onCmdOpenConversation = () => {
-  toggleStatus(wootConstants.STATUS_TYPE.OPEN);
-};
-
-const onCmdResolveConversation = () => {
+const proceedWithResolve = () => {
   const currentCustomAttributes = currentChat.value.custom_attributes || {};
   const { hasMissing, missing } = checkMissingAttributes(
     currentCustomAttributes
@@ -136,6 +128,45 @@ const onCmdResolveConversation = () => {
   } else {
     toggleStatus(wootConstants.STATUS_TYPE.RESOLVED);
   }
+};
+
+const handleResolveWithAttributes = ({ attributes, context }) => {
+  if (context) {
+    const currentCustomAttributes = currentChat.value.custom_attributes || {};
+    const mergedAttributes = { ...currentCustomAttributes, ...attributes };
+    toggleStatus(
+      wootConstants.STATUS_TYPE.RESOLVED,
+      context.snoozedUntil,
+      mergedAttributes
+    );
+  }
+};
+
+const handleResolutionRemarkSubmit = async ({ remark, context }) => {
+  if (context) {
+    await store.dispatch('updateCustomAttributes', {
+      conversationId: context.id,
+      customAttributes: { resolution_remark: remark },
+    });
+    proceedWithResolve();
+  }
+};
+
+const onCmdOpenConversation = () => {
+  toggleStatus(wootConstants.STATUS_TYPE.OPEN);
+};
+
+const onCmdResolveConversation = () => {
+  if (!hasResolutionRemark()) {
+    const conversationContext = {
+      id: currentChat.value.id,
+      snoozedUntil: null,
+    };
+    resolutionRemarkModalRef.value?.open(conversationContext);
+    return;
+  }
+
+  proceedWithResolve();
 };
 
 const keyboardEvents = {
@@ -253,6 +284,10 @@ useEmitter(CMD_RESOLVE_CONVERSATION, onCmdResolveConversation);
     <ConversationResolveAttributesModal
       ref="resolveAttributesModalRef"
       @submit="handleResolveWithAttributes"
+    />
+    <ResolutionRemarkModal
+      ref="resolutionRemarkModalRef"
+      @submit="handleResolutionRemarkSubmit"
     />
   </div>
 </template>
